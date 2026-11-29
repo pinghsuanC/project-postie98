@@ -16,7 +16,7 @@ API_BASE_URL = os.environ[
     "API_BASE_URL"
 ]  # required: crashes at startup with a clear error if missing
 
-# Downloads (optional: falls back to ~/Downloads/file-dropper, see FileHelper)
+# Downloads (optional: falls back to ~/Downloads/postie98, see FileHelper)
 DOWNLOAD_DIR = os.getenv("DOWNLOAD_DIR")
 
 # Cloudflare Access service tokens (optional at import so local dev without

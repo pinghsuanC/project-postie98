@@ -11,7 +11,7 @@ import config
 # Only requests to API_BASE_URL get the headers. Presigned R2 URLs (uploads and
 # downloads) go to a different host and must never receive the service token.
 
-# Scheme + host + port of the API server, e.g. ("https", "dropper.example.dev")
+# Scheme + host + port of the API server, e.g. ("https", "postie98.example.dev")
 _API_ORIGIN = urlsplit(config.API_BASE_URL)[:2]
 
 # Cloudflare Access (optional: unset in local dev, where Cloudflare isn't in front)

@@ -38,7 +38,7 @@ class FileHelper:
     @staticmethod
     def get_safe_download_directory() -> Path:
         dir = (
-            Path(DOWNLOAD_DIR or Path.home() / "Downloads" / "file-dropper")
+            Path(DOWNLOAD_DIR or Path.home() / "Downloads" / "postie98")
             .expanduser()
             .resolve()
         )

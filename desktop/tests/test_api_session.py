@@ -19,7 +19,7 @@ os.environ.setdefault("API_BASE_URL", "http://127.0.0.1:8000")
 
 import api_session
 
-API = "https://dropper.example.dev"
+API = "https://postie98.example.dev"
 CF_HEADERS = {
     "CF-Access-Client-Id": "desktop-id.access",
     "CF-Access-Client-Secret": "desktop-secret",
@@ -31,7 +31,7 @@ class ApiSessionTests(unittest.TestCase):
         # Point the module at a fixed API origin and token, whatever .env says
         patches = [
             mock.patch.object(
-                api_session, "_API_ORIGIN", ("https", "dropper.example.dev")
+                api_session, "_API_ORIGIN", ("https", "postie98.example.dev")
             ),
             mock.patch.object(api_session, "_CF_ACCESS_HEADERS", dict(CF_HEADERS)),
         ]
@@ -79,11 +79,11 @@ class ApiSessionTests(unittest.TestCase):
 
     def test_lookalike_host_gets_no_cloudflare_headers(self):
         """A plain string-prefix check would match this; the origin check doesn't."""
-        headers = self.sent_headers("get", "https://dropper.example.dev.evil.com/x")
+        headers = self.sent_headers("get", "https://postie98.example.dev.evil.com/x")
         self.assertEqual(headers, {})
 
     def test_other_scheme_gets_no_cloudflare_headers(self):
-        headers = self.sent_headers("get", "http://dropper.example.dev/health")
+        headers = self.sent_headers("get", "http://postie98.example.dev/health")
         self.assertEqual(headers, {})
 
     def test_unset_token_sends_no_cloudflare_headers(self):
