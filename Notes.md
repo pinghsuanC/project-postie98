@@ -8,14 +8,16 @@ Personal notes for working on Postie98 locally: setup details, editor config, an
 
 ```powershell
 # create (the --prompt label shows as (server) or (desktop))
-python -m venv .venv --prompt server
+python -m venv .venv --prompt server     # in server/
+python -m venv .venv --prompt desktop    # in desktop/
 
 # activate (PowerShell)
 .venv\Scripts\Activate.ps1
 
 # install / record dependencies
 pip install -r requirements.txt
-pip freeze > requirements.txt        # after installing something new
+pip freeze | Out-File -Encoding utf8 requirements.txt   # after installing something new
+# (not `pip freeze > requirements.txt`: in Windows PowerShell 5.1 `>` writes UTF-16, which git treats as binary)
 
 deactivate
 ```
@@ -56,12 +58,19 @@ uvicorn server:app --host 0.0.0.0 --reload
 ```
 `server:app` = file `server.py`, variable `app = FastAPI()`.
 
-Local URLs: `http://127.0.0.1:8000/docs` (Swagger UI), `/health`.
+Local URLs: `http://127.0.0.1:8000/docs` (Swagger UI, only when `APP_ENV` isn't `prod`), `/health`.
+
+```powershell
+# desktop client, from desktop/ (second terminal, server running)
+python main.py
+```
 
 ## Environment variables
 
 Secrets live in `.env`, never committed; `.env.example` holds placeholder names only.
 Loaded with `python-dotenv` using a path built from `__file__` (not `./.env`, which depends on the working directory).
+`APP_ENV` (`local` | `dev` | `prod`) picks the environment; the server serves `/docs` everywhere except `prod`,
+and treats an unset value as `prod`. Each `.env.example` explains its settings.
 
 ## Tests
 
@@ -71,8 +80,13 @@ python -m unittest discover -s tests -v
 python -m unittest tests.test_auth -v            # one file
 coverage run -m unittest discover -s tests       # .coveragerc omits tests/ and .venv/
 coverage report -m
+
+# lint + format check, from the repo root (same as CI)
+ruff check . && ruff format --check .
 ```
-Tests set `DB_PATH` to a temp file *before* importing the app, so they never touch the real database.
+CI runs Ruff and the tests on every pull request; merges to `main` deploy automatically.
+Tests point `DB_PATH` at `server/data/test.db` (`TEST_DB_PATH`) in `setUpClass` and delete it afterwards,
+so they never touch the real database.
 
 ## Git
 

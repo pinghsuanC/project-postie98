@@ -13,6 +13,7 @@ desktop/app/helper/device.json
 # secrets
 .env
 .env*
+!.env.example
 *.pem
 
 # sqlite
