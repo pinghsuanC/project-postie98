@@ -16,7 +16,8 @@ directly to and from Cloudflare R2 with presigned URLs, so file bytes never pass
 - **Passwordless device auth** — each device keeps its private key locally; the server verifies a signed,
   single-use, short-lived challenge and issues a session token (only its hash is stored)
 - **Hardware-bound identity** — a keyed (HMAC) fingerprint of the device's hardware IDs is checked at login
-- **QR pairing** — the desktop shows a one-time code; the phone scans it to pair (and to receive its access credentials)
+- **QR pairing** — the desktop shows a QR with the phone's Cloudflare Access token, then a one-time pairing code
+  for the phone to scan
 - **Direct-to-storage transfer** — batch uploads and downloads via presigned R2 URLs; uploads are verified in
   storage before they count, downloads are checksum-verified (SHA-256) before the file is deleted from R2
 - **Safe downloads** — files land in per-type folders with sanitized, non-clashing names
@@ -78,6 +79,8 @@ flowchart LR
 <sub><i><b>Legend:</b> solid arrows are requests and file transfers, pointing from whoever starts the request ·
 dotted lines are the tunnel, deploy-time image pulls, and the API's checks on R2.</i></sub>
 
+How it works, step by step: [**Auth and pairing**](docs/auth.md) · [**File transfer**](docs/file-transfer.md)
+
 File bytes never pass through the API:
 1. The phone or desktop asks the API (through Access and the tunnel) for a presigned URL. The API
    signs it locally with the R2 keys (no call to R2) and returns it in the response.
@@ -94,7 +97,7 @@ File bytes never pass through the API:
 - **Cloudflare Access** sits in front of both hostnames and rejects anything without valid credentials
   before it reaches the VM:
   - API — each client has its own service token, sent as `CF-Access-Client-Id` / `CF-Access-Client-Secret`
-    headers (desktop from its `.env`; phone receives its token in the pairing QR and keeps it in SecureStore).
+    headers (desktop from its `.env`; the phone scans its token from a QR on the desktop and keeps it in SecureStore).
   - SSH — my email (one-time code) or the CD service token, then a normal SSH key
     (`cloudflared access ssh` as the `ProxyCommand`).
 - Access is the outer gate; the API still does its own Ed25519 device auth and session tokens behind it.
@@ -149,7 +152,7 @@ postie98/
   server/        FastAPI app (routes, repositories, schemas, tests, Dockerfile)
   desktop/       PC client (auth, pairing, downloads)
   .github/       CI/CD workflows
-  docs/          screenshots
+  docs/          auth + file transfer write-ups, screenshots
   API.md         API contract (not published yet)
   Notes.md       local dev notes and troubleshooting
 ```
@@ -171,12 +174,18 @@ postie98/
 - [x] **M8** Deploy: Docker image, Oracle VM, Cloudflare Tunnel + Access, CD from GitHub Actions
 - [ ] **M9** Features: unregister (phone + desktop), outbox, rename and delete files on the server, daily quote, random in-app GIFs (served from R2), properties page, User page
 - [ ] **M10** Phone polish: UI updates, end-to-end testing
-- [ ] **M11** Project polish: screenshots and a demo GIF of a phone → PC transfer, cleanup, desktop auto-polling at a configurable interval, multithreading upload / download
+- [ ] **M11** Project polish: screenshots and a demo GIF of a phone → PC transfer, cleanup, desktop auto-polling at a configurable interval, multithreading upload / download ([details](docs/file-transfer.md#enhancements))
 
 ## Ideas for later
 
-- Verify Cloudflare Access JWTs in the API (defense in depth)
-- Restrict `/auth/register` to trusted devices (enrollment code or a device limit)
+Planned fixes and improvements, with details, are in the docs:
+- [Auth and pairing → Known gaps](docs/auth.md#known-gaps): session expiry, open registration, Access JWT check
+- [File transfer → Enhancements](docs/file-transfer.md#enhancements): partial-success uploads, parallel
+  transfers, cleaning up failed uploads
+
+Other ideas:
+- Verify Cloudflare Access JWTs in the API (defense in depth, see [Known gaps](docs/auth.md#known-gaps))
+- Restrict `/auth/register` to trusted devices (enrollment code or a device limit, see [Known gaps](docs/auth.md#known-gaps))
 - Desktop waits for pairing over a WebSocket instead of polling
 - Desktop approval step for new pairings ("Pixel 8 wants to pair — accept?")
 - iOS support through a web client (ASP.NET Core)
@@ -185,4 +194,6 @@ postie98/
 - A nicer desktop UI (progress bars, a window instead of the terminal)
 - ESP32 e-ink status display
 - 2FA
+- Hardware-backed device keys (Windows TPM, Android Keystore / iOS Secure Enclave), so private keys can't be
+  copied off the device; needs ECDSA P-256 instead of Ed25519
 - Split dev-only packages (ruff, coverage, …) into `requirements-dev.txt` to slim down the production image
