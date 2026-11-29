@@ -1,7 +1,7 @@
 import boto3
 from botocore.exceptions import ClientError
 
-from config import R2_ACCESS_KEY_ID, R2_BUCKET, R2_S3_API, R2_SECRET_ACCRESS_KEY
+from config import R2_ACCESS_KEY_ID, R2_BUCKET, R2_S3_API, R2_SECRET_ACCESS_KEY
 
 
 class ObjectStorage:
@@ -10,7 +10,7 @@ class ObjectStorage:
             service_name="s3",
             endpoint_url=R2_S3_API,
             aws_access_key_id=R2_ACCESS_KEY_ID,
-            aws_secret_access_key=R2_SECRET_ACCRESS_KEY,
+            aws_secret_access_key=R2_SECRET_ACCESS_KEY,
             region_name="auto",
         )
 

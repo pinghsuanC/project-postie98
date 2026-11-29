@@ -1,6 +1,12 @@
 from enum import StrEnum
 
 
+class AppEnv(StrEnum):
+    LOCAL = "local"
+    DEV = "dev"
+    PROD = "prod"
+
+
 class DeviceStatus(StrEnum):
     ACTIVE = "active"
     REVOKED = "revoked"
