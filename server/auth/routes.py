@@ -9,10 +9,14 @@ from fastapi.security import HTTPBearer
 import repositories.auth_challenge as challenge_repo
 import repositories.devices as device_repo
 import repositories.session as session_repo
-from auth import crypto
+from auth import crypto, guards
 from auth.dependencies import CurrentSession
 from enums import DeviceStatus
-from exceptions import DeviceAlreadyExists, InvalidPublicKey
+from exceptions import (
+    DeviceAlreadyExists,
+    DeviceHasUnfinishedFiles,
+    InvalidPublicKey,
+)
 from schemas.auth import (
     ChallengeRequest,
     ChallengeVerifyRequest,
@@ -136,3 +140,22 @@ def register_device(body: RegisterRequest):
         }
     except DeviceAlreadyExists as e:
         raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.post("/unregister")
+def unregister_device(deviceSession: CurrentSession):
+    """Remove the calling device. Refused while any of its files are not downloaded."""
+    device = guards.require_valid_session(deviceSession)
+
+    try:
+        device_repo.unregister_device(device["id"])
+    except DeviceHasUnfinishedFiles:
+        raise HTTPException(
+            status_code=409,
+            detail="Device has files that are not downloaded yet",
+        )
+
+    return {
+        "message": "Device unregistered.",
+        "data": {"device_id": device["id"]},
+    }

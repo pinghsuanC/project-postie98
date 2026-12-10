@@ -8,8 +8,8 @@ CREATE TABLE IF NOT EXISTS device_info (
     id               TEXT    NOT NULL PRIMARY KEY,
     profile_id       TEXT    ,
     name             TEXT    NOT NULL,
-    fingerprint      TEXT    NOT NULL,
-    public_key       TEXT    NOT NULL UNIQUE,
+    fingerprint      TEXT    ,              -- NULL once the device is unregistered
+    public_key       TEXT    UNIQUE,        -- NULL once the device is unregistered
     platform         TEXT    NOT NULL,
     status           TEXT    NOT NULL,
     created_at       INTEGER    NOT NULL DEFAULT (unixepoch()),
