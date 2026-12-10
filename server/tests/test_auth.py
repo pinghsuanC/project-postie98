@@ -14,6 +14,7 @@ import unittest
 import uuid
 
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ec import SECP256R1, generate_private_key
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 # CI has no .env; config.py requires HMAC_SECRET at import, so set a default
@@ -169,6 +170,44 @@ class AuthFlowTests(unittest.TestCase):
         }
         response = self.client.post(REGISTER, json=body)
         self.assertEqual(response.status_code, 400, response.text)
+
+    def test_register_rejects_non_ed25519_key(self):
+        """A valid PEM key of another type (EC P-256) -> 400, not 500."""
+        body = {
+            "name": "ec-key-device",
+            "platform": "desktop",
+            "public_key": public_pem(generate_private_key(SECP256R1())),
+            "fingerprint": uuid.uuid4().hex,
+        }
+        response = self.client.post(REGISTER, json=body)
+        self.assertEqual(response.status_code, 400, response.text)
+        self.assertEqual(response.json()["detail"], "Public key must be Ed25519")
+
+    def test_register_rejects_blank_fingerprint(self):
+        """Empty or whitespace-only fingerprint -> 422."""
+        for fingerprint in ("", "   "):
+            with self.subTest(fingerprint=fingerprint):
+                body = {
+                    "name": "device",
+                    "platform": "desktop",
+                    "public_key": public_pem(new_key()),
+                    "fingerprint": fingerprint,
+                }
+                response = self.client.post(REGISTER, json=body)
+                self.assertEqual(response.status_code, 422, response.text)
+
+    def test_register_rejects_blank_name(self):
+        """Empty or whitespace-only name -> 422."""
+        for name in ("", "   "):
+            with self.subTest(name=name):
+                body = {
+                    "name": name,
+                    "platform": "desktop",
+                    "public_key": public_pem(new_key()),
+                    "fingerprint": uuid.uuid4().hex,
+                }
+                response = self.client.post(REGISTER, json=body)
+                self.assertEqual(response.status_code, 422, response.text)
 
     def test_register_rejects_unknown_platform(self):
         """platform="toaster" -> expect 422 (Pydantic/enum validation)."""

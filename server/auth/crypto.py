@@ -59,7 +59,7 @@ def load_ed25519_public_key(pem: str) -> Ed25519PublicKey:
         raise InvalidPublicKey("Not a valid PEM public key") from e
 
     if not isinstance(key, Ed25519PublicKey):
-        raise InvalidPublicKey(status_code=400, detail="Public key must be Ed25519")
+        raise InvalidPublicKey("Public key must be Ed25519")
 
     canonical_pem = key.public_bytes(
         encoding=serialization.Encoding.PEM,

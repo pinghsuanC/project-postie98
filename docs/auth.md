@@ -96,6 +96,35 @@ sequenceDiagram
 - Starting a new pairing deletes the desktop's earlier pending requests.
 - Pairs are **1-to-1**: a device that is already paired gets `409` until it unpairs.
 
+## Unregister
+
+A device can remove itself with `POST /auth/unregister`. It is refused while any file it sent or
+receives is still waiting (`pending` or `uploaded`), so nothing is left half-delivered. This block is
+deliberate: the device stays registered until every one of its files is `downloaded` (or `deleted`).
+
+```mermaid
+sequenceDiagram
+    participant D as Device
+    participant API as Postie98 API
+    participant DB as SQLite
+
+    D->>API: POST /auth/unregister (Bearer token)
+    API->>DB: session active? device active?
+    API->>DB: BEGIN IMMEDIATE (write lock)
+    API->>DB: any file to/from it still pending or uploaded?
+    alt yes
+        API-->>D: 409, nothing changed
+    else no
+        API->>DB: device → revoked, fingerprint + public key → NULL<br/>sessions → revoked, pairs → revoked<br/>pending pairing requests → rejected, challenges deleted
+        API-->>D: device_id
+        Note over D: forget device_id and token
+    end
+```
+
+- The device row stays (files still point at it), but the HMAC'd fingerprint and the public key are
+  wiped, so the server keeps nothing that identifies the hardware or the key.
+- Because the key is gone from the database, the same key can register again later as a new device.
+
 ## What this protects against
 
 | Threat | Protection |
@@ -108,6 +137,9 @@ sequenceDiagram
 | Stolen database | Only SHA-256 hashes of session tokens and pairing codes, and HMACs of fingerprints, are stored |
 | Someone else claiming a pairing code | The code is random, expires in 180 s, is shown only on the PC's screen, and can be claimed once |
 | Access token baked into the phone app | It's handed over by QR from the PC instead |
+| A removed device keeping access | Unregister revokes its sessions and pairs in the same transaction as the device, so its old token stops working at once |
+| Identifying data left after a device is removed | Unregister sets the fingerprint HMAC and public key to `NULL` |
+| An upload slipping in while a device unregisters | The file check and the revoke run under one write lock (`BEGIN IMMEDIATE`) |
 
 ## Known gaps
 

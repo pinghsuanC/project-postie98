@@ -1,8 +1,19 @@
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel
 
 from enums import Platform
+
+
+def _not_blank(value: str) -> str:
+    # Check only; the value is kept as sent so its HMAC matches at verify-challenge.
+    if not value.strip():
+        raise ValueError("must not be empty or only whitespace")
+    return value
+
+
+NonBlankStr = Annotated[str, AfterValidator(_not_blank)]
 
 
 class MeData(BaseModel):
@@ -17,10 +28,10 @@ class MeResponse(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    name: str
+    name: NonBlankStr
     public_key: str
     platform: Platform
-    fingerprint: str
+    fingerprint: NonBlankStr
 
 
 class ChallengeRequest(BaseModel):
