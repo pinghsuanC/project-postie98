@@ -172,9 +172,10 @@ postie98/
 - [x] **M6** Phone app: own key in secure storage, register + login, UI design, batch upload
 - [x] **M7** Pairing via QR; downloads sorted into per-type folders
 - [x] **M8** Deploy: Docker image, Oracle VM, Cloudflare Tunnel + Access, CD from GitHub Actions
-- [->] **M9** Features: unregister (phone + desktop), outbox, rename and delete files on the server, daily quote, random in-app GIFs (served from R2), properties page, User page
-- [ ] **M10** Phone polish: UI updates, end-to-end testing
-- [ ] **M11** Project polish: screenshots and a demo GIF of a phone → PC transfer, cleanup, desktop auto-polling at a configurable interval, multithreading upload / download ([details](docs/file-transfer.md#enhancements))
+- [->] **M9** Gap fixing; Features: unregister (phone + desktop), unpair devices, rename and delete files on the server from mobile
+- [] **M10** Features: daily quote, random in-app GIFs (served from R2), properties page, User page
+- [ ] **M11** Phone polish: UI updates, end-to-end testing
+- [ ] **M12** Project polish: screenshots and a demo GIF of a phone → PC transfer, cleanup, desktop auto-polling at a configurable interval, multithreading upload / download ([details](docs/file-transfer.md#enhancements))
 
 ## Ideas for later
 
