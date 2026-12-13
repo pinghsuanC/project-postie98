@@ -196,6 +196,13 @@ class SentFilesTests(unittest.TestCase):
         self.assertEqual(self.sent_ids(a_token), [theirs])
 
     def test_file_started_through_prepare_upload_shows_as_pending(self):
+        device_1_id, device_2_id = sorted((self.phone_id, self.pc_id))
+        with DatabaseConnection() as conn:  # sending needs an active pair
+            conn.execute(
+                "INSERT INTO device_pair (id, device_1_id, device_2_id, status) "
+                "VALUES (?, ?, ?, 'active')",
+                (str(uuid.uuid7()), device_1_id, device_2_id),
+            )
         with patch("files.routes.ObjectStorage") as storage_cls:
             storage_cls.return_value.get_put_presigned_url.return_value = "https://x"
             response = self.client.post(

@@ -2,6 +2,7 @@ from fastapi import HTTPException
 
 from auth import crypto
 from enums import DeviceStatus
+from repositories import device_pair as pair_repo
 from repositories import devices as device_repo
 from repositories import session as session_repo
 
@@ -32,6 +33,16 @@ def require_valid_device(device_id: dict | None) -> dict:
         raise HTTPException(status_code=403, detail="Device revoked")
 
     return device
+
+
+def require_paired_receiver(sender_id: str, receiver_id: str) -> dict:
+    """Return the receiver if it is the sender's active paired device, or raise 404."""
+    paired = pair_repo.get_paired_device(sender_id)  # active pair + active device only
+    if paired is None or paired["id"] != receiver_id:
+        raise HTTPException(
+            status_code=404, detail="Receiver not found or not paired with you"
+        )
+    return paired
 
 
 def device_from_token(token: str | None) -> dict:

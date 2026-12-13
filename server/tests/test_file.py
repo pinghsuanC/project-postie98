@@ -27,7 +27,7 @@ from fastapi.testclient import TestClient
 import db.database_connection as db_conn
 from config import TEST_DB_PATH
 from db.database_connection import DatabaseConnection
-from enums import DeviceStatus, FileStatus
+from enums import DevicePairStatus, DeviceStatus, FileStatus
 from server import app
 
 REGISTER = "/auth/register"
@@ -72,6 +72,26 @@ def db_file(file_id: str) -> dict | None:
     return dict(row) if row else None
 
 
+def insert_pair(a: str, b: str, status: str = DevicePairStatus.ACTIVE) -> None:
+    """Insert a pair the way the server must: smaller id first."""
+    device_1_id, device_2_id = sorted((a, b))
+    with DatabaseConnection() as conn:
+        conn.execute(
+            "INSERT INTO device_pair (id, device_1_id, device_2_id, status) "
+            "VALUES (?, ?, ?, ?)",
+            (str(uuid.uuid7()), device_1_id, device_2_id, status),
+        )
+
+
+def set_pair_status(a: str, b: str, status: str) -> None:
+    device_1_id, device_2_id = sorted((a, b))
+    with DatabaseConnection() as conn:
+        conn.execute(
+            "UPDATE device_pair SET status=? WHERE device_1_id=? AND device_2_id=?",
+            (status, device_1_id, device_2_id),
+        )
+
+
 def set_device_status(device_id: str, status: str) -> None:
     with DatabaseConnection() as conn:
         conn.execute("UPDATE device_info SET status=? WHERE id=?", (status, device_id))
@@ -107,6 +127,7 @@ class FileFlowTests(unittest.TestCase):
         # Fresh sender and receiver per test, so tests don't affect each other
         self.sender_id, self.sender_token = self.login_new_device()
         self.receiver_id, self.receiver_token = self.login_new_device()
+        insert_pair(self.sender_id, self.receiver_id)  # sending needs a pair
 
     # --- Auth helpers -------------------------------------------------------------
     def login_new_device(self) -> tuple[str, str]:
@@ -218,15 +239,34 @@ class FileFlowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401, response.text)
         self.storage.get_put_presigned_url.assert_not_called()
 
-    def test_prepare_upload_to_unknown_receiver_is_rejected(self):
-        response = self.prepare_upload(receiver_id=str(uuid.uuid4()))
-        self.assertEqual(response.status_code, 401, response.text)
+    def assert_not_paired_404(self, response) -> None:
+        self.assertEqual(response.status_code, 404, response.text)
+        self.assertEqual(
+            response.json()["detail"], "Receiver not found or not paired with you"
+        )
         self.storage.get_put_presigned_url.assert_not_called()
 
-    def test_prepare_upload_to_revoked_receiver_is_403(self):
+    def test_prepare_upload_to_unknown_receiver_is_404(self):
+        self.assert_not_paired_404(self.prepare_upload(receiver_id=str(uuid.uuid4())))
+
+    def test_prepare_upload_to_revoked_receiver_is_404(self):
         set_device_status(self.receiver_id, DeviceStatus.REVOKED)
-        response = self.prepare_upload()
-        self.assertEqual(response.status_code, 403, response.text)
+        self.assert_not_paired_404(self.prepare_upload())
+
+    def test_prepare_upload_to_unpaired_device_is_404(self):
+        other_id, _ = self.login_new_device()
+        self.assert_not_paired_404(self.prepare_upload(receiver_id=other_id))
+
+    def test_prepare_upload_after_pair_revoked_is_404(self):
+        set_pair_status(self.sender_id, self.receiver_id, DevicePairStatus.REVOKED)
+        self.assert_not_paired_404(self.prepare_upload())
+
+    def test_prepare_upload_works_from_either_side_of_the_pair(self):
+        # the pair row stores the smaller id first; sending back must work too
+        response = self.prepare_upload(
+            token=self.receiver_token, receiver_id=self.sender_id
+        )
+        self.assertEqual(response.status_code, 200, response.text)
 
     def test_prepare_upload_from_revoked_sender_is_403(self):
         set_device_status(self.sender_id, DeviceStatus.REVOKED)
@@ -589,17 +629,29 @@ class FileFlowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401, response.text)
         self.storage.get_put_presigned_url.assert_not_called()
 
-    def test_prepare_batch_to_unknown_receiver_is_rejected(self):
+    def test_prepare_batch_to_unknown_receiver_is_404(self):
         response = self.prepare_batch(
             [self.file_info("a")], receiver_id=str(uuid.uuid4())
         )
-        self.assertEqual(response.status_code, 401, response.text)
-        self.storage.get_put_presigned_url.assert_not_called()
+        self.assert_not_paired_404(response)
 
-    def test_prepare_batch_to_revoked_receiver_is_403(self):
+    def test_prepare_batch_to_revoked_receiver_is_404(self):
         set_device_status(self.receiver_id, DeviceStatus.REVOKED)
-        response = self.prepare_batch([self.file_info("a")])
-        self.assertEqual(response.status_code, 403, response.text)
+        self.assert_not_paired_404(self.prepare_batch([self.file_info("a")]))
+
+    def test_prepare_batch_to_unpaired_device_is_404_and_inserts_nothing(self):
+        other_id, _ = self.login_new_device()
+        response = self.prepare_batch([self.file_info("a")], receiver_id=other_id)
+        self.assert_not_paired_404(response)
+        with DatabaseConnection() as conn:
+            count = conn.execute(
+                "SELECT COUNT(*) FROM file WHERE receiver_id=?", (other_id,)
+            ).fetchone()[0]
+        self.assertEqual(count, 0)
+
+    def test_prepare_batch_after_pair_revoked_is_404(self):
+        set_pair_status(self.sender_id, self.receiver_id, DevicePairStatus.REVOKED)
+        self.assert_not_paired_404(self.prepare_batch([self.file_info("a")]))
 
     def test_prepare_batch_from_revoked_sender_is_403(self):
         set_device_status(self.sender_id, DeviceStatus.REVOKED)
