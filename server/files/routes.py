@@ -39,7 +39,7 @@ def prepare_batch_upload(
 
     receiver_id = str(body.receiver_id)
     sender_device = guards.require_valid_session(deviceSession)
-    receiver_device = guards.require_valid_device(receiver_id)
+    receiver_device = guards.require_paired_receiver(sender_device["id"], receiver_id)
 
     obj_storage = ObjectStorage()
     prepared = []
@@ -87,7 +87,7 @@ def prepare_upload(body: PrepareUploadRequest, deviceSession: CurrentSession):
         )
 
     sender_device = guards.require_valid_session(deviceSession)
-    receiver_device = guards.require_valid_device(receiver_id)
+    receiver_device = guards.require_paired_receiver(sender_device["id"], receiver_id)
 
     file_id, object_key = file_repo.insert_file(
         sender_id=sender_device["id"],

@@ -19,6 +19,7 @@ sequenceDiagram
 
     Note over P: pick up to 20 files,<br/>compute each SHA-256 (natively, 64 KB reads)
     P->>API: POST /files/prepare-batch-upload<br/>receiver_id + name, size, type, checksum per file
+    API->>API: receiver is my active paired device?<br/>(else 404, nothing created)
     API->>API: create a "pending" row per file,<br/>object key = receiver_id/file_id
     API->>API: sign a PUT URL per file (valid 1 h)
     API-->>P: file_id + upload_url per file
@@ -33,6 +34,8 @@ sequenceDiagram
     API-->>P: file_ids
 ```
 
+- Both `prepare-batch-upload` and `prepare-upload` only accept the sender's **active paired device**
+  as `receiver_id`. An unknown, revoked or unpaired receiver gets `404` and no rows or URLs are created.
 - Signing a URL is local math with the R2 secret key; it doesn't call R2. The API only talks to R2
   itself for the **HEAD** check and, later, the delete.
 - `finish-batch-upload` is all-or-nothing for the IDs it's given: if any file is missing in R2 or the
@@ -94,14 +97,13 @@ still in the bucket.
 | Leaked URLs | Presigned URLs expire after 1 hour and work for one object only |
 | A phone claiming an upload that never happened | `finish-batch-upload` checks each object exists in R2 with the declared size |
 | Corrupted or tampered downloads | The desktop compares SHA-256 with the checksum the phone sent, before keeping the file |
+| Sending to a device you're not paired with | `prepare-batch-upload` / `prepare-upload` only accept the sender's active paired device (`404` otherwise) |
 | Another device downloading your files | Download routes only return files whose `receiver_id` is the caller |
 | Files piling up in R2 | Objects are deleted once the desktop confirms a good download (failed sends can leave some; see [Enhancements](#enhancements)) |
 | Overwriting files on the PC | Sanitized names, no overwrites (`-1`, `-2` suffixes) |
 
 ## Known gaps
 
-- **Sending isn't limited to the paired device.** `prepare-batch-upload` checks that the receiver exists and is
-  active, but not that it's paired with the sender. Any logged-in device can send to any `device_id`.
 - The upload check compares **size only**; the checksum is verified on the desktop, not the server.
 - A presigned PUT URL doesn't pin the size or content type, so within the hour it could be used to
   upload different bytes. The desktop's checksum check catches that on download.
