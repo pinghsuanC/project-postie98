@@ -53,13 +53,15 @@ sequenceDiagram
     API->>API: HMAC(fingerprint) matches the stored one?
     API->>DB: fetch AND delete the challenge (single use)
     API->>API: challenge belongs to this device, not expired,<br/>signature valid for the stored public key?
-    API->>DB: store SHA-256(session token)
+    API->>DB: mark expired sessions revoked,<br/>store SHA-256(session token), expires in 24 h
     API-->>D: session token
     Note over D: send as "Authorization: Bearer token"<br/>on every later request
 ```
 
-Every protected route hashes the bearer token, looks up an **active** session with that hash, then
-checks the device is still **active** (`401` for an unknown session, `403` for a revoked device).
+Every protected route hashes the bearer token, looks up an **active, unexpired** session with that hash,
+then checks the device is still **active** (`401` for an unknown or expired session, `403` for a revoked
+device). A session lasts a fixed **24 hours** from login; after that the client logs in again
+(challenge → verify), which needs only its key and fingerprint, no user input.
 
 ## Pairing (phone ↔ PC)
 
@@ -132,6 +134,7 @@ sequenceDiagram
 | Random internet traffic | Cloudflare Access rejects anything without a service token before it reaches the VM |
 | Password leaks / guessing | There are no passwords; only a signature from the device's private key logs in |
 | Replaying a captured login | Challenges are single-use (deleted when read) and expire after 60 s |
+| A leaked session token | It stops working 24 h after login: the lookup only accepts sessions whose `expires_at` is still ahead |
 | Using one device's challenge for another | The challenge is tied to the device that asked for it |
 | A copied private key on other hardware | The login also needs the hardware fingerprint, so a leaked key file alone isn't enough (malware on the PC could read both) |
 | Stolen database | Only SHA-256 hashes of session tokens and pairing codes, and HMACs of fingerprints, are stored |
@@ -143,8 +146,5 @@ sequenceDiagram
 
 ## Known gaps
 
-- **Session tokens never expire yet.** Sessions get an `expires_at` 24 hours ahead, but the lookup only
-  checks `status`, and `revoke_stale_sessions()` is never called. A leaked token stays valid until
-  the session is revoked by hand.
 - **`/auth/register` is open** to anyone who gets past Cloudflare Access (see "Ideas for later" in the README).
 - The API doesn't verify the Cloudflare Access JWT itself yet; it trusts that Access sits in front.

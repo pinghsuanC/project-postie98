@@ -179,7 +179,7 @@ postie98/
 ## Ideas for later
 
 Planned fixes and improvements, with details, are in the docs:
-- [Auth and pairing → Known gaps](docs/auth.md#known-gaps): session expiry, open registration, Access JWT check
+- [Auth and pairing → Known gaps](docs/auth.md#known-gaps): open registration, Access JWT check
 - [File transfer → Enhancements](docs/file-transfer.md#enhancements): partial-success uploads, parallel
   transfers, cleaning up failed uploads
 
