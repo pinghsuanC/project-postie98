@@ -93,6 +93,7 @@ def verify_challeng(body: ChallengeVerifyRequest):
         raise unauthorized
 
     # generate session and send token to desktop
+    session_repo.revoke_stale_sessions()
     session_token = crypto.generate_session_token()
     session_repo.insert_session(crypto.hash_session_token(session_token), device_id)
 

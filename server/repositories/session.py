@@ -20,11 +20,12 @@ def insert_session(token_hashed, device_id) -> None:
 
 
 def get_device_active_session(token_hashed) -> dict | None:
-    """Get active session row by device_id, hashed token."""
+    """Get the session row for a hashed token, if it is active and not expired."""
     row = None
     with DatabaseConnection() as conn:
         row = conn.execute(
-            "SELECT * FROM session WHERE (token_hashed=? AND status=?)",
+            "SELECT * FROM session "
+            "WHERE token_hashed=? AND status=? AND expires_at > unixepoch()",
             (
                 token_hashed,
                 SessionStatus.ACTIVE,
@@ -35,6 +36,7 @@ def get_device_active_session(token_hashed) -> dict | None:
 
 
 def revoke_stale_sessions() -> None:
+    """Mark expired sessions revoked. Housekeeping only: the lookup already ignores them."""
     with DatabaseConnection() as conn:
         conn.execute(
             "UPDATE session SET status=? WHERE (status=? AND expires_at < unixepoch())",

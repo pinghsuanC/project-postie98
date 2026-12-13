@@ -33,6 +33,7 @@ REGISTER = "/auth/register"
 CHALLENGE = "/auth/challenge"
 VERIFY = "/auth/verify-challenge"
 ME = "auth/me"
+SENT_FILES = "/files/sent"
 
 
 # --- Helpers ------------------------------------------------------------------
@@ -368,6 +369,75 @@ class AuthFlowTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 401, response.text)
+
+    # --- Session expiry ---------------------------------------------------------
+    def login(self) -> tuple[str, str]:
+        """Register a fresh device and log in. Returns (device_id, token)."""
+        key = new_key()
+        device_id = self.register(key)
+        challenge = self.get_challenge(device_id)
+        response = self.verify(device_id, challenge, sign(key, challenge))
+        self.assertEqual(response.status_code, 200, response.text)
+        return device_id, response.json()["data"]["token"]
+
+    def set_session_expiry(self, device_id: str, seconds_from_now: int) -> None:
+        with DatabaseConnection() as conn:
+            conn.execute(
+                "UPDATE session SET expires_at = unixepoch() + ? WHERE device_id=?",
+                (seconds_from_now, device_id),
+            )
+
+    def session_rows(self, device_id: str) -> list[dict]:
+        with DatabaseConnection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM session WHERE device_id=? ORDER BY created_at, id",
+                (device_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def test_new_session_expires_in_24_hours(self):
+        device_id, _ = self.login()
+        (row,) = self.session_rows(device_id)
+        self.assertEqual(row["expires_at"] - row["created_at"], 24 * 3600)
+
+    def test_expired_session_is_401_on_me(self):
+        device_id, token = self.login()
+        self.set_session_expiry(device_id, -1)
+        response = self.client.get(ME, headers={"Authorization": f"Bearer {token}"})
+        self.assertEqual(response.status_code, 401, response.text)
+        self.assertEqual(response.json()["detail"], "Invalid or expired session")
+
+    def test_expired_session_is_401_on_protected_route(self):
+        device_id, token = self.login()
+        self.set_session_expiry(device_id, -1)
+        response = self.client.get(
+            SENT_FILES, headers={"Authorization": f"Bearer {token}"}
+        )
+        self.assertEqual(response.status_code, 401, response.text)
+
+    def test_session_just_before_expiry_still_works(self):
+        device_id, token = self.login()
+        self.set_session_expiry(device_id, 30)
+        response = self.client.get(ME, headers={"Authorization": f"Bearer {token}"})
+        self.assertEqual(response.status_code, 200, response.text)
+
+    def test_logging_in_again_revokes_expired_sessions(self):
+        key = new_key()
+        device_id = self.register(key)
+        challenge = self.get_challenge(device_id)
+        self.verify(device_id, challenge, sign(key, challenge))
+        self.set_session_expiry(device_id, -1)
+
+        challenge = self.get_challenge(device_id)
+        response = self.verify(device_id, challenge, sign(key, challenge))
+        self.assertEqual(response.status_code, 200, response.text)
+        new_token = response.json()["data"]["token"]
+
+        old, new = self.session_rows(device_id)
+        self.assertEqual(old["status"], "revoked")
+        self.assertEqual(new["status"], "active")
+        response = self.client.get(ME, headers={"Authorization": f"Bearer {new_token}"})
+        self.assertEqual(response.status_code, 200, response.text)
 
 
 if __name__ == "__main__":
