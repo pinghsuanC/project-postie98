@@ -4,13 +4,15 @@ from pathlib import Path
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-PRIVATE_KEY_FILE = "../device_key.pem"
+# Anchored to this file (desktop/device_key.pem), not the working directory, so a
+# scheduled run (which may start in System32) finds the same key.
+PRIVATE_KEY_FILE = Path(__file__).resolve().parents[2] / "device_key.pem"
 
 
 class DeviceCrypto:
     def __init__(self):
         # load or create on start up
-        self.key_path = Path(PRIVATE_KEY_FILE)
+        self.key_path = PRIVATE_KEY_FILE
         self.private_key = self._load_or_create_private_key_pem()
 
     def _load_or_create_private_key_pem(self) -> Ed25519PrivateKey:
@@ -47,6 +49,11 @@ class DeviceCrypto:
             format=serialization.PublicFormat.SubjectPublicKeyInfo,
         ).decode()
         return public_pem
+
+    @staticmethod
+    def delete_key() -> None:
+        """Remove the private key file; the next DeviceCrypto() generates a fresh one."""
+        PRIVATE_KEY_FILE.unlink(missing_ok=True)
 
     def sign(self, challenge: str) -> str:
         signature = self.private_key.sign(challenge.encode())

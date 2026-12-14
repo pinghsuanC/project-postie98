@@ -84,3 +84,14 @@ def get_current_device_session(token: str):
     data = _check(response)
     print(data["message"])
     return data["data"]
+
+
+def unregister_device(token: str) -> dict:
+    response = api.post(
+        f"{API_BASE_URL}/auth/unregister",
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=5,
+    )
+    data = _check(response)
+    print(data["message"])
+    return data["data"]

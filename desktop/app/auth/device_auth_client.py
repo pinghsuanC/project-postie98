@@ -59,6 +59,47 @@ class DeviceAuthClient:
                 self.device_id = auth_apis.register_device()
                 return
 
+    def unregister(self) -> bool:
+        """Revoke this device on the server, then forget it locally. Returns True if done.
+
+        Local state (device id, private key) is only removed once the server confirms,
+        so a refused unregister (409, files still in flight) can simply be retried.
+        """
+        if not self.device_id:
+            print("This device is not registered. Nothing to do.")
+            return True  # already in the wanted state
+
+        try:
+            token = self._authenticate()
+        except ApiError as e:
+            if e.status not in (403, 404):
+                raise
+            # 404: server has no such device (e.g. DB was reset)
+            # 403: already revoked (e.g. an earlier unregister didn't finish locally)
+            print("Device is unknown or already revoked. Removing local identity.")
+            self._forget_local_identity()
+            return True
+
+        try:
+            auth_apis.unregister_device(token)
+        except ApiError as e:
+            if e.status == 409:
+                print(
+                    "Refused: some files are not downloaded yet. "
+                    "Run the normal sync first, then try again."
+                )
+                return False
+            raise
+
+        self._forget_local_identity()
+        return True
+
+    def _forget_local_identity(self) -> None:
+        DeviceHelper.delete_device_id()
+        DeviceCrypto.delete_key()
+        self.device_id = None
+        self.token = None
+
     def _authenticate(self) -> str:
         if not self.device_id:
             raise AttributeError("Empty device id. Check your registration flow.")
