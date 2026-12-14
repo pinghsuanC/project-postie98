@@ -126,6 +126,8 @@ sequenceDiagram
 - The device row stays (files still point at it), but the HMAC'd fingerprint and the public key are
   wiped, so the server keeps nothing that identifies the hardware or the key.
 - Because the key is gone from the database, the same key can register again later as a new device.
+- Desktop (no UI yet): `python main.py --unregister` asks you to type `unregister`, then calls the endpoint.
+  Only after a 200 does it delete `device.json` and `device_key.pem`; on 409 it keeps both so you can retry.
 
 ## What this protects against
 
