@@ -37,6 +37,11 @@ class FinishDownloadRequest(BaseModel):
     file_ids: list[UUID] = Field(min_length=1, max_length=100)
 
 
+class RenameFileRequest(BaseModel):
+    file_id: UUID
+    file_name: str  # new name without extension
+
+
 class SentFile(BaseModel):
     file_id: UUID
     file_name: str

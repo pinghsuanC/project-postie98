@@ -227,3 +227,9 @@ def get_sent_files_waiting(sender_id: str) -> list[dict]:
             ),
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+def update_file_name(id: str, file_name: str) -> None:
+    """Set a new file_name on one file."""
+    with DatabaseConnection() as conn:
+        conn.execute("UPDATE file SET file_name=? WHERE id=?", (file_name, id))

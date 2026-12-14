@@ -101,6 +101,7 @@ still in the bucket.
 | Another device downloading your files | Download routes only return files whose `receiver_id` is the caller |
 | Files piling up in R2 | Objects are deleted once the desktop confirms a good download (failed sends can leave some; see [Enhancements](#enhancements)) |
 | Overwriting files on the PC | Sanitized names, no overwrites (`-1`, `-2` suffixes) |
+| Renaming someone else's file, or into a path | `rename-file` only lets the file's sender or receiver rename it (`403` otherwise), only while `pending`/`uploaded`; the new name may only hold letters, digits, spaces, `-` and `_`, and the original extension is kept (lower-cased) |
 
 ## Known gaps
 
