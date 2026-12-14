@@ -10,12 +10,14 @@ import repositories.file as file_repo
 from auth import guards
 from auth.dependencies import CurrentSession
 from enums import FileStatus
+from files import file_helper
 from schemas.files import (
     FinishBatchUploadRequest,
     FinishDownloadRequest,
     FinishUploadRequest,
     PrepareBatchUploadRequest,
     PrepareUploadRequest,
+    RenameFileRequest,
     SentFilesResponse,
 )
 from storage.object_storage import ObjectStorage
@@ -162,6 +164,37 @@ def finish_upload(body: FinishUploadRequest, deviceSession: CurrentSession):
     return {
         "message": "File uploaded successfully.",
         "data": {"file_id": file_id},
+    }
+
+
+@router.post("/rename-file")
+def rename_file(body: RenameFileRequest, deviceSession: CurrentSession):
+    """Rename one file. Caller must be its sender or receiver; the extension is kept."""
+    file_id = str(body.file_id)
+    new_stem = body.file_name.strip()
+
+    device = guards.require_valid_session(deviceSession)
+
+    if not file_helper.is_valid_stem(new_stem):
+        raise HTTPException(
+            status_code=400,
+            detail="File name must be 1-255 letters, digits, spaces, '-' or '_', without extension",
+        )
+
+    file = file_repo.get_file_by_id(file_id)
+    if file is None:
+        raise HTTPException(status_code=404, detail="File not found.")
+    if device["id"] not in (file["sender_id"], file["receiver_id"]):
+        raise HTTPException(status_code=403, detail="Unauthorized.")
+    if file["status"] not in (FileStatus.PENDING, FileStatus.UPLOADED):
+        raise HTTPException(status_code=409, detail="File can no longer be renamed")
+
+    new_name = file_helper.renamed(file["file_name"], new_stem)
+    file_repo.update_file_name(file_id, new_name)
+
+    return {
+        "message": "File renamed.",
+        "data": {"file_id": file_id, "file_name": new_name},
     }
 
 
